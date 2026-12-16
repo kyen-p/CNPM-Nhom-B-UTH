@@ -1,0 +1,30 @@
+# Environment & secrets
+.env
+config/odoo.conf
+backups/
+
+# Python / Odoo cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# OS & IDE metadata
+.DS_Store
+__MACOSX/
+._*
+Thumbs.db
+.vscode/
+.idea/
+
+# AI datasets, PII & large model weights (khong commit vao Git)
+data/raw/
+data/private/
+checkpoints/
+models/weights/
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.gguf
+*.onnx
