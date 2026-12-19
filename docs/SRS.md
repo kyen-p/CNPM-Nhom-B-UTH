@@ -59,7 +59,7 @@ Tài liệu `ROLE_MATRIX.md` quy định chi tiết ma trận phân quyền và 
 - `Odoo/AI_REQUIREMENTS_STANDARD.md`
 - `Odoo/REFERENCE_SOURCES.md`
 - `Odoo/sources/platform_manifest.json`
-- `Odoo/PULL_REQUEST_TEMPLATE.md`
+- `.github/PULL_REQUEST_TEMPLATE.md`
 
 Các mã được sử dụng trong tài liệu:
 
@@ -260,7 +260,7 @@ Các đối tượng trên là thành phần dữ liệu nghiệp vụ. Tên tr�
 
 ### 4.2. Vòng đời bài tri thức
 
-Bài tri thức có trạng thái chính: `Draft`, `Published`, `Archived`; yêu cầu duyệt và từng phiên bản có trạng thái riêng (`Draft`, `Pending review`, `Approved`, `Rejected`, `Historical`).
+Bài tri thức có trạng thái chính: `Draft`, `Published`, `Archived`; yêu cầu duyệt và từng phiên bản có trạng thái riêng (`Draft`, `Pending review`, `Approved`, `Current`, `Historical`, `Rejected`).
 
 - **Nháp:** Bài chưa có phiên bản công bố; chỉ tác giả/chủ sở hữu và người được giao xử lý có quyền phù hợp truy cập.
 - **Chờ duyệt:** Đây là **trạng thái của phiên bản đề xuất**, không buộc toàn bộ bài ngừng công bố. Khi V2 đang chờ duyệt, V1 đã công bố vẫn tiếp tục phục vụ người đọc có quyền.
@@ -300,7 +300,7 @@ Danh mục dưới đây là **phương án model nghiệp vụ của phân hệ
 | Model | Vai trò nghiệp vụ | Luồng liên quan |
 | --- | --- | --- |
 | `erp.knowledge.article` | Bài tri thức: tiêu đề, chủ đề, chủ sở hữu, người chịu trách nhiệm, phạm vi truy cập, công ty, phòng ban, trạng thái, bài cha (cấu trúc cây), phiên bản hiện hành | MF-01..05 |
-| `erp.knowledge.article.version` | Phiên bản bài: nội dung chụp, người sửa, lý do thay đổi, hiệu lực (Đề xuất, Duyệt, Hiện hành, Lịch sử), liên kết phiên bản thay thế | MF-01, MF-02, MF-04 |
+| `erp.knowledge.article.version` | Phiên bản bài: nội dung chụp, người sửa, lý do thay đổi, hiệu lực (`Draft`, `Pending review`, `Approved`, `Current`, `Historical`, `Rejected`), liên kết phiên bản thay thế | MF-01, MF-02, MF-04 |
 | `erp.knowledge.topic` | Chủ đề phân loại (Đang dùng, Ngừng dùng) | MF-01, MF-03, MF-05 |
 | `erp.knowledge.tag` | Từ khóa gắn cho bài | MF-03, MF-05 |
 | `erp.knowledge.article.link` | Liên kết giữa các bài: bài nguồn, bài đích, trạng thái hợp lệ | MF-05 |
