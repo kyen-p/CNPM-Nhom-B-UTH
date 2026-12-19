@@ -23,18 +23,20 @@
 
 - **Câu hỏi nghiệp vụ:** Khi người dùng nội bộ đặt câu hỏi (có thể là tiếng Việt có dấu, không dấu, hoặc hỏi nhiều ý cùng lúc), hệ thống có thể truy xuất đúng Top-$k$ bài/đoạn tri thức **đã công bố, đúng phiên bản hiệu lực và còn quyền truy cập**, đồng thời biết từ chối (`no-answer` / `abstained`) khi không có bằng chứng phù hợp hay không?
 - **Đơn vị dự đoán:** Cặp `(query_context, knowledge_chunk)` có gắn `article_id`, `version_id`, `acl_scope`.
-- **Thời điểm dự đoán & cutoff (`as-of`):** Tại thời điểm tạo `prediction_request` (`requested_at`). Mọi bài nháp, bài lưu trữ (`archived`), phiên bản chưa công bố, hoặc nội dung bị thu hồi quyền sau/trước cutoff đều bị loại **trước** bước retrieval/rerank.
+- **Thời điểm dự đoán & cutoff (`as-of`):** Tại thời điểm tạo `prediction_request` (`requested_at`). Mọi bài nháp (`draft`), bài lưu trữ (`archived`), phiên bản chưa công bố, hoặc nội dung không có quyền tại `cutoff` đều bị loại bằng **ACL/Status pre-filter trước** bước retrieval/rerank. Ngay **trước khi trả kết quả** (post-retrieval ACL re-check), hệ thống bắt buộc kiểm tra lại quyền truy cập hiện hành; nếu quyền bị thu hồi sau thời điểm `cutoff`, kết quả bị **chặn trả** và đánh dấu trạng thái **`expired`** theo `SYS-02`.
 - **Input:**
   - `query_text`: câu hỏi của người dùng (chuẩn hóa whitespace, giữ nguyên bản gốc cho tiếng Việt không dấu/nhiều ý).
-  - `candidate_pool`: tập các đoạn (`chunk`) từ bài tri thức đã `published`, thuộc `company_id` và `acl_scope` mà `requester` có quyền đọc tại `cutoff`.
+  - `candidate_pool`: tập các đoạn (`chunk`) từ bài tri thức đã `published`, thuộc `company_id` và `acl_scope` mà `requester` có quyền đọc tại `cutoff` (lọc cứng trước retrieval).
   - Metadata kèm theo: `taxonomy`, `version_number`, `effective_date`, `locale`.
 - **Output:**
   - Top-$k$ (`k=5`) đoạn/bài tri thức xếp hạng kèm: `score` (đã hiệu chuẩn), `explanation_span` (đoạn khớp ý), `source_article_id`, `version_id`, `effective_date`.
-  - Trạng thái: `proposed` (đủ tin cậy), `abstained` (không đủ căn cứ / `no-match`), hoặc `failed`.
+  - Trạng thái: `proposed` (đủ tin cậy), `abstained` (không đủ căn cứ / `no-match`), `expired` (quyền bị thu hồi sau `cutoff` theo `SYS-02`), hoặc `failed`.
   - Trường truy vết bắt buộc: `input_snapshot_hash`, `cutoff`, `model_version`, `tokenizer_version`, `schema_version`, `source_version`.
 - **Nhãn (Ground Truth):**
   - Nhãn mức độ liên quan `relevance` theo thang bậc: `0` (không liên quan / hard negative), `1` (liên quan một phần), `2` (liên quan trực tiếp, đủ trả lời), cộng thêm cờ `no_answer = true/false` ở mức query.
+  - **Quy tắc `no_answer` (đồng bộ `docs/LABELING_GUIDE.md`):** Với câu hỏi nhiều ý, xét khả năng trả lời trên **tổng hợp các đoạn được phép đọc** (không chỉ yêu cầu một đoạn đơn lẻ đạt `relevance = 2`).
   - Nhãn do người dùng nghiệp vụ/nhóm gán nhãn theo `docs/LABELING_GUIDE.md`; không suy nhãn từ output model và không coi "không click" mặc định là không liên quan.
+- **Tách bạch kiểm thử bảo mật và đánh giá xếp hạng:** Kiểm thử **ACL/Status pre-filter** (bắt buộc chặn 100% bài `draft`/`archived` và bài ngoài quyền) được thực hiện **tách biệt** với bộ đánh giá **hard negatives** của bộ xếp hạng (ranker).
 
 ## A.2. Data Feasibility & Chiến lược chống rò rỉ (`DATA-01..04`)
 
@@ -70,7 +72,7 @@
 2. **Hai phiên bản mâu thuẫn** (VD: `POLICY-A v1` vs `POLICY-A v2`).
 3. **Câu hỏi tiếng Việt không dấu** (có từ dễ nhầm nghĩa khi bỏ dấu).
 4. **Câu hỏi nhiều ý** (cần ghép thông tin hoặc báo rõ chỉ trả lời được một phần).
-5. **Quyền truy cập vừa đổi** (bài từng public vừa chuyển private/thu hồi group khi job đang chạy).
+5. **Quyền truy cập vừa đổi** (bài từng public vừa chuyển private/thu hồi group khi job đang chạy → chặn trả & đánh dấu `expired` theo `SYS-02`).
 - **Tổ hợp bắt buộc (≥ 2 ca khó cùng xuất hiện):**
   - Combo 1: *Câu hỏi không dấu* + *hai phiên bản mâu thuẫn* → phải trả đúng phiên bản hiện hành, cảnh báo xung đột.
   - Combo 2: *Câu hỏi nhiều ý* + *một phần nguồn bị thu hồi quyền/archive* → chỉ trả phần còn quyền, báo rõ phần thiếu.
@@ -78,18 +80,18 @@
 ## A.3. Model tự học, Baselines, Ablations & Seeds (`EXP-01..03`)
 
 - **Kiến trúc đề xuất (tự fine-tune):** Dual Encoder đa ngữ/tiếng Việt (mã nguồn mở có giấy phép thương mại/học thuật phù hợp, chạy nội bộ):
-  - **Backbone ứng viên:** `BAAI/bge-m3` hoặc `intfloat/multilingual-e5-small` (chọn 1 bản cố định phù hợp VRAM trước khi vào G1).
-  - **Phần đóng băng:** Token embedding layer + các layer đầu (hoặc dùng LoRA rank thấp trên projection layers Q/K/V).
+  - **Backbone chốt cố định:** `intfloat/multilingual-e5-small` (phù hợp RAM 16 GB).
+  - **Phần đóng băng:** Token embedding layer + các layer đầu (dùng LoRA rank thấp trên projection layers Q/K/V).
   - **Phần học (fine-tune):** Top transformer layers / LoRA adapters + pooling/projection head (lưu checkpoint/adapter thực sự thay đổi & checksum).
 - **Objective / Loss:** Contrastive loss (**MultipleNegativesRankingLoss / InfoNCE**) kết hợp **hard negatives** và **margin/cosine loss** cho nhãn phân bậc (0/1/2), kèm ngưỡng hiệu chuẩn `abstain_threshold` học trên tập validation (Temperature Scaling / Platt Scaling).
 - **Random seeds cố định (3 seeds):** `42`, `123`, `2026`.
 - **Baselines công bằng (≥ 2, cùng split & candidate pool):**
   1. **Baseline 1 (Rule/Lexical):** `BM25` (trên token đã tách từ tiếng Việt, áp cùng ACL pre-filter).
-  2. **Baseline 2 (Model nền đóng băng):** **Frozen dense retrieval** (dùng đúng backbone đã chọn nhưng **không fine-tune**).
+  2. **Baseline 2 (Model nền đóng băng):** **Frozen dense retrieval** (dùng đúng backbone `intfloat/multilingual-e5-small` nhưng **không fine-tune**).
 - **Ablations bắt buộc (≥ 2):**
   1. **Ablation 1:** Bỏ **hard negatives** (chỉ dùng random in-batch negatives) để chứng minh vai trò phân biệt điều kiện/phiên bản gần giống nhau.
-  2. **Ablation 2:** Bỏ **metadata ngữ cảnh phiên bản/taxonomy** (chỉ encode text thuần) hoặc **đóng băng hoàn toàn encoder** / bỏ calibration để đo mức giảm NDCG@5 và tăng lỗi trả bài cũ.
-- **Không gian tuning (chốt trước chạy):** Learning rate ∈ `{1e-5, 2e-5, 3e-5}`, batch size ∈ `{16, 32}`, LoRA rank ∈ `{8, 16}` (nếu dùng LoRA), epochs ∈ `{3, 5}`, temperature ∈ `{0.05, 0.07}`.
+  2. **Ablation 2:** Bỏ **metadata ngữ cảnh phiên bản & taxonomy** khi encode (chỉ encode text thuần `query_text` + `chunk_body`; không chọn "đóng băng encoder" vì trùng với Baseline 2) để đo mức giảm NDCG@5 và tăng lỗi trả bài cũ.
+- **Không gian tuning (chốt trước chạy):** Learning rate ∈ `{1e-5, 2e-5, 3e-5}`, batch size ∈ `{16, 32}`, LoRA rank ∈ `{8, 16}`, epochs ∈ `{3, 5}`, temperature ∈ `{0.05, 0.07}`.
 
 ## A.4. Ngưỡng metric, Hardware & Latency Budget (`LOCAL-01`)
 
@@ -99,13 +101,14 @@
 | `Recall@5` | Metric chính | **≥ 0,80** |
 | `MRR` | Metric phụ | Báo cáo overall & từng slice khó |
 | `No-match Precision / Recall` | Metric phụ | Báo cáo rõ khả năng từ chối `no-answer` |
+| ACL/Status pre-filter (kiểm thử riêng) | Metric an toàn | **Chặn 100%** bài `draft`/`archived` và bài ngoài quyền |
 | Phân biệt evaluation | Quy định | Báo cáo tách biệt *full-catalog* và *sampled-candidate* |
 | Khoảng tin cậy | Thống kê | **CI 95%** bằng bootstrap theo đơn vị `query_context` (≥ 1.000 lần lặp) |
 
-- **Cấu hình phần cứng nội bộ:** `[Điền cấu hình thực tế của nhóm: CPU / RAM / GPU & VRAM — VD: CPU >= 8 cores, RAM >= 16GB, GPU >= 8GB VRAM hoặc CPU-only]`.
-- **Latency & Resource Budget (mục tiêu vận hành G3):**
+- **Cấu hình phần cứng nội bộ:** Máy nội bộ Nhóm B: CPU 8 luồng, RAM 16 GB, ổ đĩa trống ~210 GB, CPU-only (nếu có máy thành viên dùng GPU NVIDIA cho bước train sẽ bổ sung cụ thể ở phần C).
+- **Latency & Resource Budget (mục tiêu vận hành G3 — CPU-only):**
   - Queue wait p50/p95 (1 job & 5 jobs đồng thời): theo đo thực tế cấu hình đã chốt.
-  - Inference p95 (encode query + search + rerank nội bộ): mục tiêu ≤ 5s trên cấu hình GPU (hoặc ghi rõ mục tiêu nếu CPU-only ở G0).
+  - Inference p95 (encode query + search + rerank nội bộ): dự kiến **`p95 ≤ 5s`** trên cấu hình CPU-only của nhóm.
 
 ---
 
@@ -122,11 +125,22 @@
 - **Output (JSON schema kiểm tra chặt + UI preview):**
   - `draft_article`: 4 mục bắt buộc: `problem` (Vấn đề), `conditions` (Điều kiện áp dụng), `resolution` (Cách xử lý), `limitations` (Giới hạn / lưu ý).
   - `citations`: danh sách ánh xạ từng factual claim → `(source_id, version_id, span_start, span_end, quote)`.
+    - **Chống lộ PII qua `citations.quote`:** Mọi `citations.quote` hiển thị ở bản xem trước giao diện người dùng (UI preview) **bắt buộc phải được biên tập/ẩn PII** bằng placeholder chuẩn (`[EMAIL]`, `[PHONE]`, `[ID]`, `[NAME]`...).
+    - **Chuẩn hóa offset:** `span_start` / `span_end` tính theo **offset ký tự UTF-8 nửa mở `[start, end)` trên văn bản nguồn đã chuẩn hóa NFC**.
   - `redaction_report`: danh sách PII/thông tin nhạy cảm đã phát hiện và ẩn (tên khách hàng, SĐT, email, mã định danh, tài khoản...).
   - `warnings`: cảnh báo thiếu bước xác nhận, mâu thuẫn nguồn, nguyên nhân chưa rõ.
-  - Trạng thái: `proposed` / `abstained` (khi thiếu/mâu thuẫn nguồn) / `failed` + metadata truy vết (`input_snapshot_hash`, `cutoff`, `model_version`, `schema_version`).
+  - **Quy tắc trạng thái & đồng bộ `insufficient_source` (do tầng ứng dụng/validator gán sau khi parse JSON):**
+    - `abstained`: bắt buộc khi **thiếu bước xác thực / nguồn mâu thuẫn hoặc không ổn định** (`insufficient_source = true`).
+    - `proposed`: khi đã xác định được cách giải quyết có xác nhận; trường hợp chỉ **thiếu nguyên nhân gốc rễ (root cause)** nhưng đã có cách giải quyết/workaround xác nhận thì vẫn gán `proposed` **đính kèm `warnings` + `limitations`**.
+    - `failed`: khi lỗi hệ thống, timeout hoặc JSON/schema không hợp lệ sau retry.
+  - Metadata truy vết bắt buộc: `input_snapshot_hash`, `cutoff`, `model_version`, `schema_version`.
 - **Nhãn (Ground Truth):**
   - Cặp `case–article` do biên tập viên duyệt theo `docs/LABELING_GUIDE.md`: mỗi bước xử lý trong bài đích có `source_span` cụ thể và danh sách thực thể PII cần ẩn.
+- **Hợp đồng vận hành Worker (`KNW-AI-02`):**
+  - Worker **chỉ đọc từ `input_snapshot` bất biến** (được chụp tại `cutoff`, gắn `input_snapshot_hash`).
+  - Dùng **`idempotency_key`** để chống tạo đề xuất trùng lặp khi job được thử lại (retry).
+  - Sau khi model sinh JSON và parse thành công, **tầng ứng dụng/trình xác thực (validator)** kiểm tra schema, đối chiếu `source_span`, biên tập ẩn PII cho cả `draft_article` và `citations.quote`, rồi mới **chốt `status`** (`proposed` / `abstained` / `failed`).
+  - **Xử lý đầu vào vượt `max_seq_len`:** Ưu tiên giữ mô tả vấn đề, ghi chú đóng case, các bước xử lý thành công đã xác nhận và đoạn nguồn trực tiếp liên quan; phần log dài/lặp lại được cắt theo đoạn hoặc lược bớt có gắn cảnh báo trong `warnings` (không cắt cụt âm thầm làm mất bước xác nhận hoặc thông tin PII).
 
 ## B.2. Data Feasibility & Chiến lược chống rò rỉ (`DATA-01..04`)
 
@@ -159,23 +173,23 @@
 4. **Nhiều khách chung một thread** (dễ trộn nhầm bối cảnh/thông tin riêng).
 5. **Nguyên nhân chưa xác định** (case đóng theo hướng workaround, chưa xác minh root cause).
 - **Tổ hợp bắt buộc (≥ 2 ca khó cùng xuất hiện):**
-  - Combo 1: *Case có PII* + *giải pháp thử thất bại* → bài nháp chỉ ghi cách xử lý thành công, ẩn sạch PII và liệt kê trong `redaction_report`.
+  - Combo 1: *Case có PII* + *giải pháp thử thất bại* → bài nháp chỉ ghi cách xử lý thành công, ẩn sạch PII (cả trong `draft_article` và `citations.quote`) và liệt kê trong `redaction_report`.
   - Combo 2: *Nguyên nhân chưa xác định* + *tài liệu nguồn hết hiệu lực* → cảnh báo rõ giới hạn/thiếu nguồn hoặc `abstained`, không bịa root cause.
 
 ## B.3. Model tự học, Baselines, Ablations & Seeds (`EXP-01..03`)
 
-- **Kiến trúc đề xuất (tự fine-tune):** Small/Medium Instruct LLM mã nguồn mở chạy hoàn toàn nội bộ (ví dụ họ `Qwen/Qwen2.5-1.5B-Instruct` hoặc `Qwen/Qwen2.5-3B-Instruct`, **chốt đúng 1 backbone** theo VRAM nội bộ trước khi train):
-  - **Phần đóng băng:** Base weights của backbone (tải chuẩn bị ở chế độ controlled offline setup, quantize 4-bit/8-bit QLoRA nếu VRAM hạn chế).
+- **Kiến trúc đề xuất (tự fine-tune):** Small Instruct LLM mã nguồn mở chạy hoàn toàn nội bộ — **chốt cứng `Qwen/Qwen2.5-1.5B-Instruct`** (chạy suy luận nội bộ dạng quantized 4-bit/GGUF, phù hợp RAM 16 GB):
+  - **Phần đóng băng:** Base weights của backbone (tải chuẩn bị ở chế độ controlled offline setup, chạy quantized 4-bit/GGUF).
   - **Phần học (fine-tune):** **LoRA adapters** trên các linear projections (`q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj`), lưu riêng adapter checkpoint + checksum.
 - **Objective / Loss:** Supervised Fine-Tuning (SFT) **Cross-Entropy / Causal LM Loss** có mask loss chỉ tính trên phần target JSON có cấu trúc (`draft_article` + `citations` + `redaction_report` + `warnings`), kết hợp post-generation validator kiểm tra schema & đối chiếu `source_span` thật.
 - **Random seeds cố định (3 seeds):** `42`, `123`, `2026`.
 - **Baselines công bằng (≥ 2, cùng split & input):**
   1. **Baseline 1 (Rule/Template):** **Extractive summary / template** (trích câu theo quy tắc + điền mẫu 4 phần).
-  2. **Baseline 2 (Model nền đóng băng):** **Backbone chưa fine-tune** (chạy cùng cấu hình suy luận nội bộ, không gắn LoRA adapter).
+  2. **Baseline 2 (Model nền đóng băng):** **Backbone chưa fine-tune** (`Qwen/Qwen2.5-1.5B-Instruct` chạy cùng cấu hình suy luận nội bộ, không gắn LoRA adapter).
 - **Ablations bắt buộc (≥ 2):**
   1. **Ablation 1:** Bỏ **ràng buộc trích dẫn `citations` / structured schema** khi train (chỉ sinh văn bản tự do) để đo mức tăng tỷ lệ claim không có nguồn hỗ trợ (hallucination).
-  2. **Ablation 2:** Bỏ **module/bước huấn luyện redaction PII** (hoặc bỏ ví dụ `no-answer`/thiếu nguồn trong tập train) để đo mức giảm recall phát hiện ca thiếu nguồn và rò rỉ PII.
-- **Không gian tuning (chốt trước chạy):** LoRA rank ∈ `{8, 16}`, alpha ∈ `{16, 32}`, lr ∈ `{1e-4, 2e-4}`, epochs ∈ `{2, 3}`, max_seq_len chốt theo VRAM.
+  2. **Ablation 2:** Bỏ các mẫu thiếu/mâu thuẫn nguồn (`insufficient_source = true`) khỏi tập train (chỉ SFT trên các case đủ nguồn) để đo mức giảm tỷ lệ từ chối đúng (abstain).
+- **Không gian tuning (chốt trước chạy):** LoRA rank ∈ `{8, 16}`, alpha ∈ `{16, 32}`, lr ∈ `{1e-4, 2e-4}`, epochs ∈ `{2, 3}`, max_seq_len chốt theo RAM/VRAM máy thực tế.
 
 ## B.4. Ngưỡng metric, Hardware & Latency Budget (`LOCAL-01`)
 
@@ -185,22 +199,22 @@
 | Thiếu/mâu thuẫn nguồn | Metric chính | **≥ 90%** trường hợp thiếu nguồn phải từ chối/cảnh báo đúng |
 | Completeness (answerable) | Metric chính | **≥ 80%** input answerable tạo output đủ ý theo rubric đã khóa |
 | JSON/Schema parse | Metric phụ (validator) | **≥ 98%** parse & type-check thành công |
-| PII Redaction Recall | Metric an toàn | Báo cáo recall/precision ẩn PII theo slice `case có PII` |
+| PII Redaction Recall | Metric an toàn | **≥ 95%** trên slice `case có PII` (báo cáo kèm Precision, kiểm tra cả `draft_article` và `citations.quote`) |
 | Khoảng tin cậy | Thống kê | **CI 95%** bằng bootstrap theo đơn vị `case_id` (≥ 1.000 lần lặp) |
 
-- **Cấu hình phần cứng nội bộ:** `[Điền cấu hình thực tế của nhóm: CPU / RAM / GPU & VRAM]`.
-- **Latency & Resource Budget (chốt từ G0, không ép 5s cứng cho tác vụ sinh dài):**
-  - Chạy bất đồng bộ qua `queue_job` (timeout cấu hình riêng, có retry chống trùng và trạng thái `failed`).
+- **Cấu hình phần cứng nội bộ:** Máy nội bộ Nhóm B: CPU 8 luồng, RAM 16 GB, ổ đĩa trống ~210 GB, CPU-only (nếu có máy thành viên dùng GPU NVIDIA cho bước train sẽ bổ sung cụ thể ở phần C).
+- **Latency & Resource Budget (chốt từ G0 — CPU-only, không ép 5s cứng cho tác vụ sinh dài):**
+  - Chạy bất đồng bộ qua `queue_job` (timeout cấu hình riêng, có `idempotency_key` chống trùng khi retry và trạng thái `failed`), latency dự kiến **`p95 ≤ 45–60s`**.
   - Báo cáo `p50/p95` queue wait và inference riêng cho 1 job và 5 jobs đồng thời trên cấu hình máy đã khai báo.
 
 ---
 
 # PHẦN C — Đề xuất ngoại lệ G0 (nếu có)
 
-> *Ghi chú: Nếu khi sang G1 nhóm **không đủ** nguồn dữ liệu công khai/nội bộ đạt sàn (5.000 cặp cho `KNW-AI-01` hoặc 500 cặp review cho `KNW-AI-02`), hoặc thiếu GPU VRAM lớn để fine-tune Qwen2.5-3B, nhóm sẽ điền đề xuất ngoại lệ tại đây để **Leader và Giảng viên ký duyệt trước khi train** — tuyệt đối không tự hạ ngưỡng sau khi xem test.*
+> *Ghi chú: Nếu khi sang G1 nhóm **không đủ** nguồn dữ liệu công khai/nội bộ đạt sàn (5.000 cặp cho `KNW-AI-01` hoặc 500 cặp review cho `KNW-AI-02`), hoặc có máy thành viên dùng GPU NVIDIA để tăng tốc bước train, nhóm sẽ cập nhật cụ thể tại đây để **Leader và Giảng viên ký duyệt trước khi train** — tuyệt đối không tự hạ ngưỡng sau khi xem test.*
 
 - **Ngoại lệ 1 (Dữ liệu — nếu cần):** `[Chưa kích hoạt / hoặc mô tả quy mô thực tế tối đa khả thi, lý do khoa học, cách giữ độ khó hard negatives & double-annotation]`.
-- **Ngoại lệ 2 (Phần cứng — nếu cần):** `[Chưa kích hoạt / hoặc hạ backbone xuống phiên bản nhỏ hơn chạy vừa VRAM nội bộ, giữ nguyên pipeline tự train và baseline công bằng]`.
+- **Ngoại lệ 2 (Phần cứng — nếu bổ sung GPU):** `[Chưa kích hoạt / nếu có máy thành viên dùng GPU NVIDIA cho bước train sẽ bổ sung cấu hình cụ thể tại đây; hiện mặc định chạy CPU-only 8 luồng, RAM 16 GB, ổ đĩa trống ~210 GB]`.
 
 ## Phê duyệt cổng G0
 
