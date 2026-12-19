@@ -1,1 +1,1 @@
-﻿# Register models here in upcoming tasks
+# Register models here in upcoming tasks

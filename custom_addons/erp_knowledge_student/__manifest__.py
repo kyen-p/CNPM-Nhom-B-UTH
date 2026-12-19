@@ -1,13 +1,14 @@
-﻿{
+{
     "name": "ERP Knowledge Student",
     "version": "19.0.1.0.0",
     "category": "Knowledge",
     "summary": "Student Knowledge module scaffold for Odoo 19.0",
     "author": "CNPM-Nhom-B-UTH",
     "license": "LGPL-3",
-    "depends": ["base"],
+    "depends": ["base", "mail"],
     "data": [
         "security/knowledge_security.xml",
+        "security/rules.xml",
         "security/ir.model.access.csv",
         "views/knowledge_menus.xml",
         "data/knowledge_data.xml",
