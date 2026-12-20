@@ -78,6 +78,7 @@ Purpose: main knowledge record containing metadata, owner, scope, and current ve
 | name | Char | Yes | Yes | Yes | Yes | — |
 | code | Char | No | No | Yes | Yes | — |
 | topic_id | Many2one | Yes | Yes | Yes | Yes | topic / restrict |
+| parent_id | Many2one | No | Yes | Yes | Yes | article / restrict |
 | owner_id | Many2one | Yes | No | Yes | Yes | res.users / restrict |
 | author_id | Many2one | Yes | No | Yes | Yes | res.users / restrict |
 | department_key | Char | No | No | Yes | Yes | — |
@@ -94,6 +95,10 @@ Purpose: main knowledge record containing metadata, owner, scope, and current ve
 | company_id | Many2one | Yes | No | Yes | Yes | res.company / restrict |
 
 Business rules:
+- `parent_id` defines the optional article hierarchy.
+- Parent and child must satisfy compatible company and access scopes.
+- An article cannot be its own parent or select one of its descendants.
+- Parent changes must be validated server-side.
 - New articles start in draft.
 - Private articles are accessible only to their owner, subject to server-side checks.
 - Department and Company scopes must validate company and department membership.
@@ -137,8 +142,10 @@ Business rules:
 
 Purpose: link knowledge articles to other articles or reference sources.
 
-Naming note:
-Jira OD-09 specifies `erp.knowledge.link`, while SRS and ROLE_MATRIX use `erp.knowledge.article.link`. Leader must confirm the canonical name before implementation. Do not create duplicate models.
+Canonical model name:
+- Use `erp.knowledge.article.link`, as specified by the SRS and ROLE_MATRIX.
+- The Jira label `erp.knowledge.link` refers to the same relationship.
+- Do not create a duplicate model.
 
 | Field | Type | Required | Copy | Index | Store | Relation / Ondelete |
 |---|---|---|---|---|---|---|
@@ -208,7 +215,9 @@ Purpose: adapter/projection for resolved source cases used by AI-02. It does not
 | company_id | Many2one | Yes | No | Yes | Yes | res.company / restrict |
 
 Business rules:
-- Only closed cases with confirmed outcomes are eligible for AI-02.
+- Only closed cases with confirmed outcomes and `publish_permission = true` are eligible for AI-02.
+- The authoritative source version must match the AI run snapshot at enqueue, worker execution and proposal acceptance.
+- A changed source version or revoked publish permission expires the affected run and proposal; stale proposals cannot create draft articles.
 - The requester must have permission to read the source case.
 - Source-case access is independent from Knowledge access.
 - AI must never modify the original source record.
@@ -640,6 +649,9 @@ Do not store secrets or unnecessary personal data in snapshots.
 
 AI run:
 - Store an immutable input snapshot and its hash.
+- `idempotency_key` identifies one logical operation and is unique within a company; all retries of that operation must reuse the same key.
+- `request_id` uniquely identifies an individual API request.
+- `business_key` identifies the underlying business operation or source record and is not a substitute for `idempotency_key`.
 - Store `requester_id`, `task_type`, `idempotency_key`,
   `correlation_id`, model version, source version and cutoff.
 - Enforce idempotency with a database uniqueness constraint.

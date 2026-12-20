@@ -29,11 +29,9 @@ flowchart TD
     M --> DB[(PostgreSQL 15)]
     M --> Q[Internal Job Queue]
     Q --> W[AI Worker]
-    W --> AI[Local AI Inference Server]
-    AI --> W
-    W --> DB
-    DB --> M
-    M --> O
+    W <--> API[Authenticated Odoo Internal API]
+    API <--> M
+    W <--> AI[Local AI Inference Server]
     O --> U
 ```
 ### 2.2 Entity Relationship Diagram (ERD)
@@ -105,9 +103,17 @@ stateDiagram-v2
 - API communication uses the approved internal network only.
 - Service-to-service authentication is mandatory.
 - Use JSON request and response payloads.
+- The AI worker accesses Odoo data only through authenticated Odoo
+  internal APIs using normal ORM access checks.
+- The AI worker must never connect directly to the Odoo PostgreSQL
+  database or use unrestricted privilege escalation.
+- Odoo remains authoritative for requester identity, ACLs, company
+  and department scope, source versions and publish permission.
 - Every request includes a unique `request_id`.
 - Every request includes a `schema_version`.
-- Every request includes a business key for idempotency.
+- Every request includes an `idempotency_key` for retry-safe deduplication.
+- Every request includes a `business_key` identifying the underlying business operation or source record.
+- Every request includes the authenticated Odoo `requester_id`.
 - The AI service returns its `model_version`.
 - Odoo remains responsible for authorization and business decisions.
 - The AI server must not directly modify Odoo database records.
@@ -119,12 +125,15 @@ stateDiagram-v2
 |---|---|---|
 | schema_version | string | API contract version |
 | request_id | string | Unique request identifier |
-| business_key | string | Idempotency key |
+| idempotency_key | string | Unique key for deduplicating retries within a company |
+| business_key | string | Stable identifier of the underlying business operation or source record |
+| requester_id | integer | Authenticated Odoo user who initiated the request |
 | company_id | integer | Company context |
 | cutoff | datetime | Snapshot cutoff time |
 | input_snapshot_hash | string | Snapshot integrity hash |
 | timeout_seconds | integer | Maximum processing time |
-| model_version | string | Model version returned by server |
+
+`model_version` is returned by the AI server in the response, not sent as request metadata.
 
 ## 6. KNW-AI-01: Internal knowledge retrieval API
 
@@ -140,7 +149,9 @@ Odoo performs authorization and builds the input snapshot before sending the req
 {
   "schema_version": "1.0",
   "request_id": "KNW-AI-01-REQ-0001",
-  "business_key": "company-1-search-0001",
+  "idempotency_key": "ai01-search-0001",
+  "business_key": "search-session-0001",
+  "requester_id": 42,
   "company_id": 1,
   "cutoff": "2026-12-20T05:00:00Z",
   "input_snapshot_hash": "sha256:example_hash",
@@ -176,6 +187,7 @@ Odoo performs authorization and builds the input snapshot before sending the req
       "snippet": "Check network configuration and connectivity.",
       "score": 0.91,
       "rank": 1,
+      "match_explanation": "The cited passage describes the same network configuration check asked about.",
       "citations": [
         {
           "source_id": 101,
@@ -214,13 +226,17 @@ The generated proposal contains four sections:
 
 The AI service must use only authorized source data.
 
+The API field `source_version` carries the value of the Source Case `source_data_version` field. The same field name must be used in the request snapshot and returned citations.
+
 ### 7.2 Request example
 
 ```json
 {
   "schema_version": "1.0",
   "request_id": "KNW-AI-02-REQ-0001",
-  "business_key": "case-500-v3",
+  "idempotency_key": "ai02-case-500-v3",
+  "business_key": "case-500",
+  "requester_id": 42,
   "company_id": 1,
   "cutoff": "2026-12-20T05:00:00Z",
   "input_snapshot_hash": "sha256:example_hash",
@@ -229,9 +245,10 @@ The AI service must use only authorized source data.
     "source_case_id": 500,
     "source_system": "helpdesk",
     "source_record_id": "TICKET-500",
-    "data_version": 3,
+    "source_version": "v3",
     "case_state": "closed",
     "outcome_confirmed": true,
+    "publish_permission": true,
     "source_text": "Sanitized and authorized case information."
   }
 }
@@ -254,7 +271,7 @@ The AI service must use only authorized source data.
   "citations": [
     {
       "source_case_id": 500,
-      "data_version": 3,
+      "source_version": "v3",
       "source_span": "Documented troubleshooting result."
     }
   ],
@@ -269,8 +286,15 @@ The AI service must use only authorized source data.
 
 ### 7.4 Proposal generation rules
 
-- The source case must be closed and its outcome confirmed.
-- The worker must recheck source permissions and data version.
+- The source case must be closed, its outcome confirmed and
+  `publish_permission` explicitly true.
+- Odoo must verify source access and publish permission before enqueueing.
+- The worker must re-check authorization, `publish_permission` and
+  `source_version` through the authenticated Odoo internal API.
+- The worker must not connect directly to PostgreSQL or bypass Odoo ACLs.
+- The source version and permission must be rechecked before accepting
+  the proposal. A changed version or revoked permission expires the run
+  and proposal; stale output must never create a draft.
 - Every generated claim must have supporting citations.
 - Missing or contradictory evidence must produce a warning or abstention.
 - Personal and sensitive identifiers must be redacted.
