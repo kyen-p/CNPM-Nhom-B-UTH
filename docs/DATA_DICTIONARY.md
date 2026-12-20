@@ -257,6 +257,15 @@ Purpose: manage AI requests, snapshots, queue execution, model versions, and res
 | abstained | Boolean | Yes | No | Yes | Yes | — |
 | company_id | Many2one | Yes | No | Yes | Yes | res.company / restrict |
 
+### AI run request identity rules
+
+- `request_id` uniquely identifies an individual API request attempt.
+- `idempotency_key` identifies one logical operation and must be reused across retries.
+- `business_key` identifies the underlying business operation or source record.
+- `correlation_id` optionally groups related requests and retry attempts.
+- A retry must use a new `request_id` while preserving the original
+  `idempotency_key` and `business_key`.
+
 Business rules:
 - `input_snapshot` is immutable and includes question, context, permissions, source versions, and cutoff.
 - Workers must recheck ACL and source validity before execution.

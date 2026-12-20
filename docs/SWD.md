@@ -317,7 +317,8 @@ The API field `source_version` carries the value of the Source Case `source_data
 - Retry is allowed only for temporary infrastructure or service failures.
 - Retry attempts must be limited.
 - Use exponential backoff between retry attempts.
-- A retry must reuse the original business key and request identity.
+- A retry must reuse the original `idempotency_key` and `business_key` to identify the same logical operation.
+- Each retry attempt must use a new `request_id`; use `correlation_id` to associate attempts when available.
 - Do not retry authorization failures or invalid source data.
 - Duplicate requests must return the existing operation or result.
 
