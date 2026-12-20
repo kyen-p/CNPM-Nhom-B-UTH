@@ -78,9 +78,9 @@ stateDiagram-v2
     Proposed --> Expired
     Abstained --> [*]
     Accepted --> [*]
-```
     Rejected --> [*]
     Expired --> [*]
+```
 ## 5. Internal AI API contracts
 
 ### 5.1 Common API rules
