@@ -10,14 +10,21 @@
 
 This document specifies the target data models:
 
-1. `erp.knowledge.topic`
-2. `erp.knowledge.article`
-3. `erp.knowledge.article.version`
-4. `erp.knowledge.link`
-5. `erp.knowledge.feedback`
-6. `erp.knowledge.source.case`
-7. `erp.knowledge.ai.run`
-8. `erp.knowledge.ai.proposal`
+1. `erp.knowledge.article`
+2. `erp.knowledge.article.version`
+3. `erp.knowledge.topic`
+4. `erp.knowledge.tag`
+5. `erp.knowledge.article.link`
+6. `erp.knowledge.reference`
+7. `erp.knowledge.review.request`
+8. `erp.knowledge.archive.request`
+9. `erp.knowledge.feedback`
+10. `erp.knowledge.source.case`
+11. `erp.knowledge.source.case.note`
+12. `erp.knowledge.ai.run`
+13. `erp.knowledge.ai.proposal`
+14. `erp.knowledge.ai.model`
+15. `erp.knowledge.audit.log`
 
 The design must be reviewed against `docs/SRS.md` and `docs/ROLE_MATRIX.md`.
 
@@ -73,7 +80,8 @@ Purpose: main knowledge record containing metadata, owner, scope, and current ve
 | topic_id | Many2one | Yes | Yes | Yes | Yes | topic / restrict |
 | owner_id | Many2one | Yes | No | Yes | Yes | res.users / restrict |
 | author_id | Many2one | Yes | No | Yes | Yes | res.users / restrict |
-| department_id | Many2one | No | No | Yes | Yes | hr.department / set null |
+| department_key | Char | No | No | Yes | Yes | — |
+| department_name_snapshot | Char | No | No | No | Yes | — |
 | scope | Selection | Yes | Yes | Yes | Yes | private, department, company |
 | state | Selection | Yes | No | Yes | Yes | draft, published, archived |
 | current_version_id | Many2one | No | No | Yes | Yes | article.version / restrict |
@@ -125,7 +133,7 @@ Business rules:
 - Restoring an old version creates a new revision; it does not modify the old snapshot.
 - A pending version does not replace the currently published version.
 
-## 6. Model: erp.knowledge.link
+## 6. Model: erp.knowledge.article.link
 
 Purpose: link knowledge articles to other articles or reference sources.
 
@@ -185,7 +193,8 @@ Purpose: adapter/projection for resolved source cases used by AI-02. It does not
 | source_record_id | Char | Yes | No | Yes | Yes | — |
 | source_data_version | Char | Yes | No | Yes | Yes | — |
 | business_key | Char | Yes | No | Yes | Yes | — |
-| department_id | Many2one | No | No | Yes | Yes | hr.department / set null |
+| department_key | Char | No | No | Yes | Yes | — |
+| department_name_snapshot | Char | No | No | No | Yes | — |
 | owner_id | Many2one | No | No | Yes | Yes | res.users / set null |
 | assignee_id | Many2one | No | No | Yes | Yes | res.users / set null |
 | closed | Boolean | Yes | No | Yes | Yes | — |
@@ -216,6 +225,7 @@ Purpose: manage AI requests, snapshots, queue execution, model versions, and res
 | name | Char | Yes | No | Yes | Yes | — |
 | run_type | Selection | Yes | No | Yes | Yes | knowledge_search, case_proposal |
 | request_id | Char | Yes | No | Yes | Yes | — |
+| idempotency_key | Char | Yes | No | Yes | Yes | — |
 | business_key | Char | Yes | No | Yes | Yes | — |
 | correlation_id | Char | No | No | Yes | Yes | — |
 | requester_id | Many2one | Yes | No | Yes | Yes | res.users / restrict |
@@ -263,6 +273,7 @@ Purpose: store AI-generated knowledge proposals. AI-02 uses four sections: Probl
 | resolution | Text | Yes | No | No | Yes | — |
 | limitations | Text | Yes | No | No | Yes | — |
 | citations | Text | Yes | No | No | Yes | — |
+| match_explanation | Text | No | No | No | Yes | — |
 | redaction_report | Text | Yes | No | No | Yes | — |
 | warnings | Text | No | No | No | Yes | — |
 | grounding_status | Selection | Yes | No | Yes | Yes | valid, warning, abstained, invalid |
@@ -292,9 +303,15 @@ _unique_topic_code = models.Constraint(
     'Topic code must be unique within a company.',
 )
 
-_unique_ai_business_key = models.Constraint(
+_unique_ai_idempotency_key = models.Constraint(
+    'UNIQUE(company_id, idempotency_key)',
+    'Idempotency key must be unique within a company.',
+)
+
+
+_unique_source_case_business_key = models.Constraint(
     'UNIQUE(company_id, business_key)',
-    'Business key must be unique within a company.',
+    'Source case business key must be unique within a company.',
 )
 
 _unique_article_version = models.Constraint(
@@ -387,11 +404,10 @@ Integration principles:
 - AI must not directly modify or publish knowledge articles.
 - AI acceptance creates a draft article or proposal for human review.
 
-Model naming discrepancy:
-- Jira OD-09 specifies `erp.knowledge.link`.
-- SRS and ROLE_MATRIX.md refer to `erp.knowledge.article.link`.
-- The final technical model name must be confirmed by the project leader.
-- Do not implement two duplicate models to represent the same relationship.
+Canonical model name:
+- Use `erp.knowledge.article.link` as the canonical model name, following SRS and ROLE_MATRIX.md.
+- The Jira label `erp.knowledge.link` refers to the same relationship.
+- Do not implement duplicate models.
 
 No external AI services:
 - Do not send internal data to public AI APIs.
@@ -402,13 +418,13 @@ No external AI services:
 
 | Requirement | Main models | Expected capability |
 |---|---|---|
-| KNW-RQ-CORE-01 | topic, article | Create and manage knowledge |
-| KNW-RQ-CORE-02 | article, article.version | Review and publish versions |
-| KNW-RQ-CORE-03 | article, topic, link | Organize and archive knowledge |
-| KNW-RQ-CORE-04 | article, feedback | Search and provide feedback |
-| KNW-RQ-CORE-05 | article.version, feedback | Version history and audit |
-| KNW-AI-01 | ai.run | Internal knowledge retrieval |
-| KNW-AI-02 | source.case, ai.run, ai.proposal | Generate grounded knowledge proposals |
+| KNW-RQ-CORE-01 | topic, article, tag | Create and manage knowledge |
+| KNW-RQ-CORE-02 | article, article.version, review.request, archive.request | Review, publish and archive versions |
+| KNW-RQ-CORE-03 | article, topic, article.link, reference | Organize and link knowledge |
+| KNW-RQ-CORE-04 | article, tag, article.link, feedback | Search and provide feedback |
+| KNW-RQ-CORE-05 | article.version, audit.log | Version history and audit |
+| KNW-AI-01 | ai.run, ai.proposal, ai.model | Internal knowledge retrieval |
+| KNW-AI-02 | source.case, source.case.note, ai.run, ai.proposal, ai.model | Generate grounded knowledge proposals |
 
 Acceptance notes:
 - Every requirement must be covered by corresponding model fields, actions, and security rules.
@@ -421,19 +437,281 @@ Acceptance notes:
 
 The following decisions must be confirmed before implementation:
 
-1. Final model name for knowledge links:
-   `erp.knowledge.link` or `erp.knowledge.article.link`.
+1. Whether article and topic hierarchy use the same company-scope rules.
 
-2. Whether article and topic hierarchy use the same company-scope rules.
+2. Whether feedback history must be preserved or only the latest feedback is stored.
 
-3. Whether feedback history must be preserved or only the latest feedback is stored.
+3. Final source-case integration strategy for Documents and Helpdesk.
 
-4. Final source-case integration strategy for Documents and Helpdesk.
+4. Final AI service authentication, timeout, retry, and queue configuration.
 
-5. Final AI service authentication, timeout, retry, and queue configuration.
+5. Final retention policy for AI runs, proposals, audit records, and archived versions.
 
-6. Final retention policy for AI runs, proposals, audit records, and archived versions.
-
-7. Final field definitions and XML IDs must be aligned with the approved SRS and security matrix.
+6. Final field definitions and XML IDs must be aligned with the approved SRS and security matrix.
 
 These decisions must be reviewed by the project leader and relevant developers before implementation.
+
+## 19. SRS alignment amendments
+
+This section supplements earlier model definitions and takes precedence
+where an earlier description conflicts with SRS or ROLE_MATRIX.
+
+### 19.1 Canonical model names and Odoo Community compatibility
+
+The canonical article relationship model is
+`erp.knowledge.article.link`, as specified by SRS and ROLE_MATRIX.
+The older Jira label `erp.knowledge.link` refers to the same concept.
+Do not create a duplicate model.
+
+Odoo 19 Community compatibility:
+- The Knowledge add-on must not require `hr.department` to be installed.
+- Do not declare a mandatory Many2one dependency on `hr.department`.
+- Use a stable `department_key` and `department_name_snapshot` for
+  department scope, or an approved adapter mapping.
+- Apply this approach to articles and source cases.
+- A department name alone must never grant access. Authorization must
+  validate the user's department membership through a trusted mapping.
+- An HR adapter may map the stable key to `hr.department` when HR is
+  installed.
+
+### 19.2 Model: erp.knowledge.tag
+
+Purpose: reusable tags for classifying knowledge articles.
+
+| Field | Type | Required | Copy | Index | Store | Relation / Ondelete |
+|---|---|---|---|---|---|---|
+| name | Char | Yes | Yes | Yes | Yes | — |
+| code | Char | Yes | Yes | Yes | Yes | — |
+| description | Text | No | Yes | No | Yes | — |
+| active | Boolean | Yes | Yes | Yes | Yes | — |
+| company_id | Many2one | Yes | No | Yes | Yes | res.company / restrict |
+
+Article-tag membership must use a Many2many relation or an explicit
+relation table. Tags do not grant access to articles.
+Tag changes must not modify article scope or publication state.
+
+
+### 19.3 Model: erp.knowledge.reference
+
+Purpose: references attached to an article or a specific version.
+
+| Field | Type | Required | Copy | Index | Store | Relation / Ondelete |
+|---|---|---|---|---|---|---|
+| article_id | Many2one | Yes | No | Yes | Yes | article / restrict |
+| version_id | Many2one | No | No | Yes | Yes | article.version / restrict |
+| reference_type | Selection | Yes | Yes | Yes | Yes | file, article, case, link |
+| name | Char | Yes | Yes | Yes | Yes | — |
+| target_model | Char | No | No | Yes | Yes | — |
+| target_res_id | Integer | No | No | Yes | Yes | — |
+| attachment_id | Many2one | No | No | Yes | Yes | ir.attachment / restrict |
+| target_url | Char | No | No | No | Yes | — |
+| source_version | Char | No | No | Yes | Yes | — |
+| description | Text | No | Yes | No | Yes | — |
+| company_id | Many2one | Yes | No | Yes | Yes | res.company / restrict |
+
+A reference identifies a source but does not grant access to it.
+Check source ACL independently whenever a reference is opened.
+Version-specific references must remain associated with their original
+version and must not silently point to a newer version.
+
+### 19.4 Model: erp.knowledge.review.request
+
+Purpose: preserve review submissions and decisions.
+
+| Field | Type | Required | Copy | Index | Store | Relation / Ondelete |
+|---|---|---|---|---|---|---|
+| article_id | Many2one | Yes | No | Yes | Yes | article / restrict |
+| version_id | Many2one | Yes | No | Yes | Yes | article.version / restrict |
+| submitter_id | Many2one | Yes | No | Yes | Yes | res.users / restrict |
+| reviewer_id | Many2one | No | No | Yes | Yes | res.users / restrict |
+| submitted_snapshot | Text | Yes | No | No | Yes | — |
+| snapshot_hash | Char | Yes | No | Yes | Yes | — |
+| submitted_scope | Selection | Yes | No | Yes | Yes | private, department, company |
+| requested_scope | Selection | Yes | No | Yes | Yes | private, department, company |
+| state | Selection | Yes | No | Yes | Yes | pending, approved, rejected, cancelled |
+| decision_reason | Text | No | No | No | Yes | — |
+| submitted_at | Datetime | Yes | No | Yes | Yes | — |
+| decided_at | Datetime | No | No | Yes | Yes | — |
+| company_id | Many2one | Yes | No | Yes | Yes | res.company / restrict |
+
+Create review requests through the submission action, not unrestricted
+direct creation. The submitted snapshot must be immutable.
+An assigned reviewer may access only the snapshot assigned to them.
+A reviewer must not approve their own submission, including when they
+also hold the Manager role. Preserve decisions and reasons.
+
+
+### 19.5 Model: erp.knowledge.archive.request
+
+Purpose: preserve archive requests and their decisions.
+
+| Field | Type | Required | Copy | Index | Store | Relation / Ondelete |
+|---|---|---|---|---|---|---|
+| article_id | Many2one | Yes | No | Yes | Yes | article / restrict |
+| version_id | Many2one | Yes | No | Yes | Yes | article.version / restrict |
+| requester_id | Many2one | Yes | No | Yes | Yes | res.users / restrict |
+| reason | Text | Yes | No | No | Yes | — |
+| replacement_article_id | Many2one | No | No | Yes | Yes | article / restrict |
+| state | Selection | Yes | No | Yes | Yes | pending, approved, rejected, cancelled |
+| decider_id | Many2one | No | No | Yes | Yes | res.users / restrict |
+| decision_reason | Text | No | No | No | Yes | — |
+| requested_at | Datetime | Yes | No | Yes | Yes | — |
+| decided_at | Datetime | No | No | Yes | Yes | — |
+| company_id | Many2one | Yes | No | Yes | Yes | res.company / restrict |
+
+Create requests through the archive-request action.
+The requester must not approve their own request.
+Archiving preserves article and version history; it is not physical deletion.
+
+### 19.6 Model: erp.knowledge.source.case.note
+
+Purpose: preserve individual source spans used by AI-02 proposals.
+
+| Field | Type | Required | Copy | Index | Store | Relation / Ondelete |
+|---|---|---|---|---|---|---|
+| source_case_id | Many2one | Yes | No | Yes | Yes | source.case / restrict |
+| sequence | Integer | Yes | Yes | Yes | Yes | — |
+| content | Text | Yes | No | No | Yes | — |
+| note_type | Selection | Yes | Yes | Yes | Yes | failed_step, confirmed_step, cause, customer_info |
+| source_timestamp | Datetime | No | No | Yes | Yes | — |
+| author_name_snapshot | Char | No | No | No | Yes | — |
+| source_note_id | Char | No | No | Yes | Yes | — |
+| is_redacted | Boolean | Yes | No | Yes | Yes | — |
+| redaction_reason | Text | No | No | No | Yes | — |
+| source_data_version | Char | Yes | No | Yes | Yes | — |
+| company_id | Many2one | Yes | No | Yes | Yes | res.company / restrict |
+
+Each note is an individually traceable source span.
+Only controlled import or a verified adapter may create or update notes.
+Knowledge and AI must not modify the original source record.
+Source-note access requires both parent-case access and note-level checks.
+
+
+### 19.7 Model: erp.knowledge.ai.model
+
+Purpose: internal registry of trained and evaluated AI models.
+
+| Field | Type | Required | Copy | Index | Store | Relation / Ondelete |
+|---|---|---|---|---|---|---|
+| name | Char | Yes | No | Yes | Yes | — |
+| model_code | Char | Yes | No | Yes | Yes | — |
+| task_type | Selection | Yes | No | Yes | Yes | retrieval, generation |
+| model_version | Char | Yes | No | Yes | Yes | — |
+| backbone | Char | Yes | No | No | Yes | — |
+| checkpoint_path | Char | Yes | No | No | Yes | — |
+| checksum | Char | Yes | No | Yes | Yes | — |
+| config_snapshot | Text | No | No | No | Yes | — |
+| dataset_version | Char | No | No | Yes | Yes | — |
+| evaluation_summary | Text | No | No | No | Yes | — |
+| status | Selection | Yes | No | Yes | Yes | draft, evaluated, deployed, retired |
+| deployed_at | Datetime | No | No | Yes | Yes | — |
+| company_id | Many2one | Yes | No | Yes | Yes | res.company / restrict |
+
+The registry must identify the exact model artifact and checksum used by
+each AI run. Model files and credentials must not be stored in Git.
+Business roles have no direct CRUD access to model registry records.
+Changes must go through controlled system operations.
+
+### 19.8 Model: erp.knowledge.audit.log
+
+Purpose: append-only audit evidence for sensitive operations.
+
+| Field | Type | Required | Copy | Index | Store | Relation / Ondelete |
+|---|---|---|---|---|---|---|
+| event_type | Char | Yes | No | Yes | Yes | — |
+| actor_id | Many2one | No | No | Yes | Yes | res.users / restrict |
+| model_name | Char | Yes | No | Yes | Yes | — |
+| record_res_id | Integer | No | No | Yes | Yes | — |
+| operation | Selection | Yes | No | Yes | Yes | create, update, submit, approve, reject, archive, accept, expire |
+| before_snapshot | Text | No | No | No | Yes | — |
+| after_snapshot | Text | No | No | No | Yes | — |
+| reason | Text | No | No | No | Yes | — |
+| correlation_id | Char | No | No | Yes | Yes | — |
+| event_at | Datetime | Yes | No | Yes | Yes | — |
+| company_id | Many2one | Yes | No | Yes | Yes | res.company / restrict |
+
+Audit records are append-only. Business roles must not directly create,
+update, or delete audit records. Write through controlled server-side
+operations. Manager reporting must be filtered by authorized scope.
+Do not store secrets or unnecessary personal data in snapshots.
+
+
+### 19.9 AI run and proposal security requirements
+
+AI run:
+- Store an immutable input snapshot and its hash.
+- Store `requester_id`, `task_type`, `idempotency_key`,
+  `correlation_id`, model version, source version and cutoff.
+- Enforce idempotency with a database uniqueness constraint.
+- Record retry count, timeout, error information and lifecycle timestamps.
+- Before processing, the worker must re-check the requester's current
+  access rights and permitted company/department scope.
+- The worker must use normal ORM access checks and must not use
+  unrestricted `sudo()` to bypass ACLs or record rules.
+- For AI-02, verify that the source case is closed, its outcome is
+  confirmed, `publish_permission` is true and the source version
+  still matches the request snapshot.
+- Re-check authorization and source version before returning or
+  applying a result. If access or source validity changes, expire
+  or stop the run.
+
+AI proposal:
+- For AI-01, preserve each result's article/version reference,
+  source span or chunk reference, rank/score and `match_explanation`.
+- `match_explanation` must identify the actual source passage that
+  supports the match. It must not invent facts or describe a similarity
+  score as a probability of correctness.
+- For AI-02, preserve structured problem, conditions, resolution
+  and limitations, with source spans supporting each factual claim.
+- Store redaction report, warnings, grounding status, source version,
+  decision and decision reason.
+- Acceptance must re-check authorization, `publish_permission`
+  and source version.
+- Acceptance creates a draft only. AI must never publish an article.
+- Use an atomic transaction and idempotent acceptance so repeated
+  or concurrent requests cannot create duplicate drafts.
+- Never overwrite a draft that another user has edited.
+
+
+### 19.10 Markdown rendering and content sanitization
+
+Article content is stored as the original Markdown source.
+The server converts Markdown to HTML and sanitizes the generated HTML
+before it is stored or displayed.
+
+The sanitizer must use an explicit allowlist for supported elements:
+headings, paragraphs, lists, tables, code blocks, blockquotes,
+emphasis, horizontal rules, links and images from internal attachments.
+
+The sanitizer must:
+- Remove script, iframe, object, embed and form elements.
+- Remove event-handler attributes such as `onclick`.
+- Reject dangerous URL schemes such as `javascript:`.
+- Escape raw HTML supplied in Markdown so it is displayed as text.
+- Block remote images and allow only authorized internal attachments.
+- Apply the same sanitization to article views, previews and version
+  snapshots on the server side.
+
+Tests must verify that malicious HTML, event attributes, dangerous
+links and remote images cannot execute or load in any article view.
+
+### 19.11 Source case integrity and uniqueness
+
+The source case business key consists of source system,
+source record ID and source data version.
+A database-level unique constraint must prevent duplicate source cases
+for the same business key within the applicable company scope.
+
+Only closed source cases with confirmed outcomes and explicit
+publish permission are eligible for AI-02 processing.
+
+A source version change must invalidate or expire AI runs and proposals
+that were created from an older version.
+
+Knowledge and AI must never modify the original source record.
+Source access must be checked independently from Knowledge article
+creation permissions. An adapter must provide verifiable source record
+IDs, request or event IDs and source data versions.
+
+Unverified adapter data must remain pending and must not be presented
+as completed end-to-end integration evidence.

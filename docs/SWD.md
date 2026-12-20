@@ -36,6 +36,23 @@ flowchart TD
     M --> O
     O --> U
 ```
+### 2.2 Entity Relationship Diagram (ERD)
+
+```mermaid
+erDiagram
+    ERP_KNOWLEDGE_TOPIC ||--o{ ERP_KNOWLEDGE_ARTICLE : classifies
+    ERP_KNOWLEDGE_ARTICLE ||--o{ ERP_KNOWLEDGE_ARTICLE_VERSION : versions
+    ERP_KNOWLEDGE_ARTICLE ||--o{ ERP_KNOWLEDGE_ARTICLE_LINK : links
+    ERP_KNOWLEDGE_ARTICLE ||--o{ ERP_KNOWLEDGE_REFERENCE : references
+    ERP_KNOWLEDGE_ARTICLE ||--o{ ERP_KNOWLEDGE_REVIEW_REQUEST : reviews
+    ERP_KNOWLEDGE_ARTICLE ||--o{ ERP_KNOWLEDGE_ARCHIVE_REQUEST : archives
+    ERP_KNOWLEDGE_ARTICLE ||--o{ ERP_KNOWLEDGE_FEEDBACK : feedback
+    ERP_KNOWLEDGE_ARTICLE }o--o{ ERP_KNOWLEDGE_TAG : tagged
+    ERP_KNOWLEDGE_SOURCE_CASE ||--o{ ERP_KNOWLEDGE_SOURCE_CASE_NOTE : notes
+    ERP_KNOWLEDGE_SOURCE_CASE o|--o{ ERP_KNOWLEDGE_AI_RUN : source
+    ERP_KNOWLEDGE_AI_RUN ||--o{ ERP_KNOWLEDGE_AI_PROPOSAL : produces
+    ERP_KNOWLEDGE_AI_MODEL ||--o{ ERP_KNOWLEDGE_AI_RUN : model
+```
 ## 3. Article lifecycle
 
 ### 3.1 Article state diagram
