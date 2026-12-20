@@ -285,7 +285,7 @@ Purpose: store AI-generated knowledge proposals. AI-02 uses four sections: Probl
 |---|---|---|---|---|---|---|
 | name | Char | Yes | No | Yes | Yes | — |
 | run_id | Many2one | Yes | No | Yes | Yes | ai.run / restrict |
-| source_case_id | Many2one | No | No | Yes | Yes | source.case / restrict |
+| source_case_id | Many2one | Yes | No | Yes | Yes | source.case / restrict |
 | problem | Text | Yes | No | No | Yes | — |
 | conditions | Text | Yes | No | No | Yes | — |
 | resolution | Text | Yes | No | No | Yes | — |
@@ -332,6 +332,21 @@ _unique_source_case_business_key = models.Constraint(
     'Source case business key must be unique within a company.',
 )
 
+_unique_source_case_version = models.Constraint(
+    'UNIQUE(source_system, source_record_id, source_data_version)',
+    'A source record version must be unique within its source system.',
+)
+
+_unique_ai_request_id = models.Constraint(
+    'UNIQUE(request_id)',
+    'AI request ID must be unique.',
+)
+
+_unique_feedback_user_article = models.Constraint(
+    'UNIQUE(user_id, article_id)',
+    'A user can have only one current feedback per article.',
+)
+
 _unique_article_version = models.Constraint(
     'UNIQUE(article_id, version_no)',
     'Version number must be unique within an article.',
@@ -367,6 +382,9 @@ Requirements:
 - If the content has changed unexpectedly, reject the approval operation and report a version conflict.
 - Use a database transaction and row-level locking or optimistic concurrency control.
 - A pending version must never replace the currently published version.
+- `current_version_id` must reference a version whose `article_id` is the
+  same article; validate this server-side with a constraint on
+  `current_version_id`.
 - After approval, the new version becomes current and the previous current version becomes historical.
 - Keep the previous published version available until the new version is successfully approved.
 
@@ -545,7 +563,7 @@ Purpose: preserve review submissions and decisions.
 | submitted_snapshot | Text | Yes | No | No | Yes | — |
 | snapshot_hash | Char | Yes | No | Yes | Yes | — |
 | submitted_scope | Selection | Yes | No | Yes | Yes | private, department, company |
-| requested_scope | Selection | Yes | No | Yes | Yes | private, department, company |
+| proposed_scope | Selection | Yes | No | Yes | Yes | private, department, company |
 | state | Selection | Yes | No | Yes | Yes | pending, approved, rejected, cancelled |
 | decision_reason | Text | No | No | No | Yes | — |
 | submitted_at | Datetime | Yes | No | Yes | Yes | — |
@@ -580,6 +598,13 @@ Purpose: preserve archive requests and their decisions.
 Create requests through the archive-request action.
 The requester must not approve their own request.
 Archiving preserves article and version history; it is not physical deletion.
+
+- For department- or company-scoped articles, validate the requester's
+  authorization against the article's current scope when submitting and
+  deciding the request.
+- Revalidate the article's scope and the decision-maker's authorization
+  before approval; reject the request if the scope or access rights changed.
+
 
 ### 19.6 Model: erp.knowledge.source.case.note
 

@@ -40,16 +40,37 @@ flowchart TD
 erDiagram
     ERP_KNOWLEDGE_TOPIC ||--o{ ERP_KNOWLEDGE_ARTICLE : classifies
     ERP_KNOWLEDGE_ARTICLE ||--o{ ERP_KNOWLEDGE_ARTICLE_VERSION : versions
+    ERP_KNOWLEDGE_ARTICLE o|--o{ ERP_KNOWLEDGE_ARTICLE : parent
     ERP_KNOWLEDGE_ARTICLE ||--o{ ERP_KNOWLEDGE_ARTICLE_LINK : links
     ERP_KNOWLEDGE_ARTICLE ||--o{ ERP_KNOWLEDGE_REFERENCE : references
+    ERP_KNOWLEDGE_ARTICLE_VERSION o|--o{ ERP_KNOWLEDGE_REFERENCE : version_references
     ERP_KNOWLEDGE_ARTICLE ||--o{ ERP_KNOWLEDGE_REVIEW_REQUEST : reviews
+    ERP_KNOWLEDGE_ARTICLE_VERSION ||--o{ ERP_KNOWLEDGE_REVIEW_REQUEST : reviewed_version
     ERP_KNOWLEDGE_ARTICLE ||--o{ ERP_KNOWLEDGE_ARCHIVE_REQUEST : archives
+    ERP_KNOWLEDGE_ARTICLE_VERSION ||--o{ ERP_KNOWLEDGE_ARCHIVE_REQUEST : archived_version
     ERP_KNOWLEDGE_ARTICLE ||--o{ ERP_KNOWLEDGE_FEEDBACK : feedback
+    ERP_KNOWLEDGE_ARTICLE_VERSION ||--o{ ERP_KNOWLEDGE_FEEDBACK : feedback_version
     ERP_KNOWLEDGE_ARTICLE }o--o{ ERP_KNOWLEDGE_TAG : tagged
     ERP_KNOWLEDGE_SOURCE_CASE ||--o{ ERP_KNOWLEDGE_SOURCE_CASE_NOTE : notes
     ERP_KNOWLEDGE_SOURCE_CASE o|--o{ ERP_KNOWLEDGE_AI_RUN : source
     ERP_KNOWLEDGE_AI_RUN ||--o{ ERP_KNOWLEDGE_AI_PROPOSAL : produces
-    ERP_KNOWLEDGE_AI_MODEL ||--o{ ERP_KNOWLEDGE_AI_RUN : model
+    ERP_KNOWLEDGE_ARTICLE o|--o{ ERP_KNOWLEDGE_AI_PROPOSAL : accepted_article
+    ERP_KNOWLEDGE_SOURCE_CASE ||--o{ ERP_KNOWLEDGE_AI_PROPOSAL : cited_source
+
+    ERP_KNOWLEDGE_AI_MODEL {
+        string model_code
+        string model_version
+        string checksum
+        string status
+    }
+
+    ERP_KNOWLEDGE_AUDIT_LOG {
+        string event_type
+        string model_name
+        int record_res_id
+        string operation
+        datetime event_at
+    }
 ```
 ## 3. Article lifecycle
 
@@ -159,7 +180,7 @@ Odoo performs authorization and builds the input snapshot before sending the req
   "question": "How to resolve a network connection issue?",
   "locale": "en",
   "input_snapshot": {
-    "department_id": 10,
+    "department_key": "IT_SUPPORT",
     "authorized_article_ids": [101, 102, 103],
     "source_versions": [
       {
@@ -283,7 +304,6 @@ The API field `source_version` carries the value of the Source Case `source_data
   "warnings": []
 }
 ```
-
 ### 7.4 Proposal generation rules
 
 - The source case must be closed, its outcome confirmed and
@@ -301,7 +321,16 @@ The API field `source_version` carries the value of the Source Case `source_data
 - AI must never publish an article automatically.
 - Accepting a proposal creates a draft article only.
 - Odoo must recheck source access rights before accepting the proposal.
-
+- Proposal acceptance must execute in one atomic Odoo database
+  transaction. Recheck the proposal state, source access,
+  `publish_permission` and `source_version` inside that transaction.
+- Serialize concurrent acceptance attempts for the same proposal
+  using an Odoo-controlled locking or equivalent concurrency mechanism.
+- Create exactly one draft article and mark the proposal as accepted
+  within the same transaction. A duplicate acceptance must return
+  the existing result and must not create another draft.
+- If any validation or creation step fails, roll back the transaction
+  so that neither a partial draft nor an accepted state is persisted.
 ## 8. Timeout, retry and error handling
 
 ### 8.1 Timeout policy
