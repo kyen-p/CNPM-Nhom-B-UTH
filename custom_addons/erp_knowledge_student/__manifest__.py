@@ -8,8 +8,8 @@
     "depends": ["base", "mail"],
     "data": [
         "security/knowledge_security.xml",
-        "security/rules.xml",
         "security/ir.model.access.csv",
+        "security/rules.xml",
         "views/knowledge_menus.xml",
         "data/knowledge_data.xml",
     ],
