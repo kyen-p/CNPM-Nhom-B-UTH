@@ -1,0 +1,93 @@
+<mxfile host="app.diagrams.net" modified="2026-12-23T10:00:00.000Z" agent="Draw.io" version="24.0.0">
+  <diagram id="swimlane-knw-mf-07" name="KNW-MF-07 Swimlane">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="pool" value="SWIMLANE: KNW-MF-07 (KNW-AI-02) - Tạo đề xuất bài tri thức từ hồ sơ đã giải quyết" style="swimlane;html=1;childLayout=stackLayout;resizeParent=1;resizeParentMax=0;startSize=35;horizontal=1;horizontalStack=0;fontStyle=1;fontSize=14;fillColor=#f5f5f5;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="40" y="30" width="1080" height="980" as="geometry" />
+        </mxCell>
+        <!-- Lane 1: Author / Editor -->
+        <mxCell id="lane1" value="Author / Editor" style="swimlane;html=1;startSize=30;horizontal=0;fillColor=#ffffff;strokeColor=#666666;fontStyle=1;" vertex="1" parent="pool">
+          <mxGeometry y="35" width="1080" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="n1" value="Bắt đầu" style="ellipse;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="lane1">
+          <mxGeometry x="60" y="100" width="80" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="Chọn hồ sơ đã đóng&#xa;&amp; yêu cầu gợi ý bài tri thức" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="lane1">
+          <mxGeometry x="170" y="95" width="170" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n10" value="Review đề xuất:&#xa;Bài nháp + citations&#xa;+ redaction report" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="lane1">
+          <mxGeometry x="640" y="95" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="d3" value="Quyết định?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="lane1">
+          <mxGeometry x="820" y="85" width="100" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n11" value="Từ chối (nhập lý do)&#xa;Lưu trạng thái rejected" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="lane1">
+          <mxGeometry x="940" y="30" width="125" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n12" value="Chấp nhận đề xuất" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="lane1">
+          <mxGeometry x="940" y="160" width="125" height="50" as="geometry" />
+        </mxCell>
+        <!-- Lane 2: Odoo Knowledge System -->
+        <mxCell id="lane2" value="Odoo Knowledge System" style="swimlane;html=1;startSize=30;horizontal=0;fillColor=#fafafa;strokeColor=#666666;fontStyle=1;" vertex="1" parent="pool">
+          <mxGeometry y="295" width="1080" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="Kiểm tra quyền, case đã đóng&#xa;&amp; có xác nhận + chốt snapshot" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="lane2">
+          <mxGeometry x="165" y="40" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n4" value="Ẩn PII (draft &amp; citations.quote)&#xa;+ Tạo job nền (idempotency_key)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="lane2">
+          <mxGeometry x="165" y="140" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="d1" value="Nguồn/quyền&#xa;còn hiệu lực?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="lane2">
+          <mxGeometry x="380" y="125" width="110" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n_exp" value="Đánh dấu EXPIRED&#xa;(SYS-02) &amp; chặn áp dụng" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="lane2">
+          <mxGeometry x="360" y="275" width="150" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="n8" value="Validate output &amp; PII redaction&#xa;Lưu trạng thái proposed" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="lane2">
+          <mxGeometry x="625" y="140" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n_abs" value="ABSTAINED: thiếu căn cứ&#xa;/ nguồn mâu thuẫn" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="lane2">
+          <mxGeometry x="635" y="275" width="160" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="n_fail" value="FAILED: model timeout/down&#xa;(giữ luồng MF-01 thủ công)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="lane2">
+          <mxGeometry x="815" y="275" width="170" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="n13" value="Kiểm tra lại quyền/version&#xa;Tạo BẢN NHÁP qua MF-01&#xa;(không tự công bố)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="lane2">
+          <mxGeometry x="910" y="110" width="155" height="75" as="geometry" />
+        </mxCell>
+        <!-- Lane 3: Local AI Service -->
+        <mxCell id="lane3" value="Local AI Service (Qwen2.5-1.5B)" style="swimlane;html=1;startSize=30;horizontal=0;fillColor=#ffffff;strokeColor=#666666;fontStyle=1;" vertex="1" parent="pool">
+          <mxGeometry y="685" width="1080" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="n5" value="Suy luận nội bộ (LOCAL-01):&#xa;Qwen2.5-1.5B-Instruct (4-bit/GGUF)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="lane3">
+          <mxGeometry x="340" y="90" width="210" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="n6" value="Sinh cấu trúc 4 phần:&#xa;Vấn đề - Điều kiện - Cách xử lý - Giới hạn&#xa;+ source spans (UTF-8 NFC) &amp; PII redaction" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="lane3">
+          <mxGeometry x="595" y="85" width="240" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="d2" value="Đủ căn cứ?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="lane3">
+          <mxGeometry x="865" y="82" width="100" height="80" as="geometry" />
+        </mxCell>
+        <!-- Edges -->
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="n1" target="n2" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="n2" target="n3" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="n3" target="n4" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="n4" target="d1" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e5" value="Không" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="d1" target="n_exp" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e6" value="Có" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="d1" target="n5" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="n5" target="n6" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="n6" target="d2" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e9" value="Có" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="d2" target="n8" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e10" value="Thiếu" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="d2" target="n_abs" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e11" value="Timeout/Down" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="n5" target="n_fail" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="n8" target="n10" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="n10" target="d3" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e14" value="Từ chối" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="d3" target="n11" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e15" value="Chấp nhận" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="d3" target="n12" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e16" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" source="n12" target="n13" parent="pool"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
