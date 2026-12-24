@@ -8,6 +8,7 @@ Thư mục này chứa manifest dữ liệu, các file mẫu JSONL và script ki
 ```text
 ai/
 ├── README.md
+├── requirements.txt
 ├── data/
 │   ├── dataset_manifest.json
 │   └── samples/
@@ -18,7 +19,7 @@ ai/
     └── split_dataset.py
 ```
 
-## Cách chạy kiểm tra (Python 3.8+, không cần cài thêm thư viện)
+## Cách chạy kiểm tra (Python 3.10+, không cần cài thêm thư viện)
 
 ### 1. Validate schema, UTF-8 NFC (không BOM) và quét PII
 ```bash
