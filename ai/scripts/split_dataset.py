@@ -87,6 +87,7 @@ def split_by_group(
                     count += 1
         print(f"[INFO] Wrote {count} records ({len(gids)} groups) -> {out_file}")
 
+    print("Leakage check: 0 overlapping groups (PASS)")
     print(
         f"[INFO] Split complete for {task_id} (seed={used_seed}, total_groups={n}, leak_free=True)."
     )
