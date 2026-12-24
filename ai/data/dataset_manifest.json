@@ -24,6 +24,13 @@
           "version_or_snapshot": "v2.0 / checked 2026-12-23",
           "license": "Apache-2.0",
           "pii_status": "public_non_pii"
+        },
+        {
+          "name": "Vietnamese Public Documentation & Internal Synthetic Knowledge Base (no PII)",
+          "url": "https://www.odoo.com/documentation/18.0/",
+          "version_or_snapshot": "v1.0 / checked 2026-12-23",
+          "license": "Internal project dataset / CC BY-NC-SA 3.0 (reference docs)",
+          "pii_status": "public_non_pii_and_synthetic_no_pii"
         }
       ],
       "group_split_key": "query_source_id",
