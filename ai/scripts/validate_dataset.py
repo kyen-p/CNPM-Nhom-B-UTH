@@ -112,6 +112,18 @@ def validate_file(data_path: Path, manifest_path: Path, task_id: str) -> int:
                             )
                             errors += 1
 
+                # Scan PII across all fields in draft_4_sections
+                draft = record.get("draft_4_sections", {})
+                if isinstance(draft, dict):
+                    for sec_key, sec_val in draft.items():
+                        if isinstance(sec_val, str):
+                            text_to_scan += " " + sec_val
+                        elif isinstance(sec_val, list):
+                            text_to_scan += " " + " ".join(str(x) for x in sec_val)
+                elif draft is not None:
+                    print(f"[ERROR] {data_path}:{line_no}: draft_4_sections must be an object.")
+                    errors += 1
+
                 if EMAIL_RE.search(text_to_scan) or PHONE_RE.search(text_to_scan):
                     print(f"[ERROR] {data_path}:{line_no}: potential unredacted PII detected.")
                     errors += 1
